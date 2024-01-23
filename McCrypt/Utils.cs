@@ -1,4 +1,5 @@
 ﻿using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
 using System.IO;
 using System.Text;
@@ -8,7 +9,7 @@ namespace McCrypt
     internal class Utils
     {
 
-        internal static object JsonDecodeCloserToMinecraft(string json)
+        internal static Object JsonDecodeCloserToMinecraft(string json)
         {
             for (int i = json.Length; i > 0; i--)
             {
