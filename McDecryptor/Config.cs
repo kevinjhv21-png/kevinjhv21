@@ -64,7 +64,7 @@ namespace McDecryptor
             searchModules.Add("skin_packs");
             searchModules.Add("world_templates");
             searchModules.Add("persona");
-            searchModules.Add("behaviour_packs");
+            searchModules.Add("behavior_packs");
             searchModules.Add("resource");
         }
         private static void rebaseLocalData()

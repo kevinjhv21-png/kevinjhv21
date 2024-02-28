@@ -176,7 +176,7 @@ namespace McDecryptor
 
                     break;
                 }
-                catch (Exception) { }
+                catch (Exception e) { Console.WriteLine("Error: " + e.Message); }
             }
 
             
@@ -194,51 +194,62 @@ namespace McDecryptor
                     counter++;
                 }
 
-                new Thread(() =>
+
+                Console.WriteLine("Decrypting: " + cListing.Name);
+                Directory.CreateDirectory(outFolder);
+                CopyDirectory(cListing.Path, outFolder);
+                try 
                 {
-                    Console.WriteLine("Decrypting: " + cListing.Name);
-                    Directory.CreateDirectory(outFolder);
-                    CopyDirectory(cListing.Path, outFolder);
-                    try 
+                    string levelDatFile = Path.Combine(outFolder, "level.dat");
+                    string skinsJsonFile = Path.Combine(outFolder, "skins.json");
+                    string oldSchoolZipe = Path.Combine(outFolder, "content.zipe");
+
+                    Marketplace.DecryptContents(outFolder);
+
+                    if (Config.CrackPacks)
                     {
-                        string levelDatFile = Path.Combine(outFolder, "level.dat");
-                        string skinsJsonFile = Path.Combine(outFolder, "skins.json");
-                        string oldSchoolZipe = Path.Combine(outFolder, "content.zipe");
+                        if (File.Exists(oldSchoolZipe))
+                            Marketplace.CrackZipe(oldSchoolZipe);
 
-                        Marketplace.DecryptContents(outFolder);
+                        if (File.Exists(levelDatFile))
+                            Marketplace.CrackLevelDat(levelDatFile);
 
-                        if (Config.CrackPacks)
-                        {
-                            if (File.Exists(oldSchoolZipe))
-                                Marketplace.CrackZipe(oldSchoolZipe);
-
-                            if (File.Exists(levelDatFile))
-                                Marketplace.CrackLevelDat(levelDatFile);
-
-                            if (File.Exists(skinsJsonFile))
-                                Marketplace.CrackSkinsJson(skinsJsonFile);
-                        }
-
-                        if (Config.ZipPacks)
-                        {
-                            string ext = "";
-                            if (File.Exists(levelDatFile))
-                                ext += ".mctemplate";
-                            else
-                                ext += ".mcpack";
-
-                            ZipFile.CreateFromDirectory(outFolder, outFolder + ext, CompressionLevel.NoCompression, false);
-                            Directory.Delete(outFolder, true);
-                        }
+                        if (File.Exists(skinsJsonFile))
+                            Marketplace.CrackSkinsJson(skinsJsonFile);
                     }
-                    catch (Exception)
+
+                    if (Config.ZipPacks)
                     {
-                        Console.Error.WriteLine("Failed to decrypt: " + cListing.Name);
+                        Console.WriteLine("Zipping: " + cListing.Name);
+
+                        string ext = "";
+                        if (File.Exists(levelDatFile))
+                            ext += ".mctemplate";
+                        else if (false)
+                            ext += ".mcaddon";
+                        else
+                            ext += ".mcpack";
+
+                        string fname = outFolder + ext;
+
+                        if (File.Exists(fname))
+                            File.Delete(fname);
+
+                        ZipFile.CreateFromDirectory(outFolder, fname, CompressionLevel.NoCompression, false);
                         Directory.Delete(outFolder, true);
                     }
+                }
+                catch (Exception e)
+                {
+                    Console.Error.WriteLine("Failed to decrypt: " + cListing.Name+ " "+e.Message);
+                    Directory.Delete(outFolder, true);
+                }
 
-                }).Start();
+
             }
+
+            Console.WriteLine("Finished.");
+            Console.ReadKey();
         }
 
     }
