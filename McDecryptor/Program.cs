@@ -2,8 +2,11 @@
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Net.Configuration;
+using System.Runtime.Remoting.Messaging;
 using System.Threading;
 using McCrypt;
+using McCrypt.PackData;
 
 namespace McDecryptor
 {
@@ -45,7 +48,8 @@ namespace McDecryptor
                 });
                 thrd.Priority = ThreadPriority.Highest;
                 thrd.Start();
-                threads.Add(thrd);
+                if (!Config.MultiThread) thrd.Join();
+                else threads.Add(thrd);
             }
 
             foreach (Thread t in threads.ToArray())
@@ -62,7 +66,8 @@ namespace McDecryptor
                 });
                 thrd.Priority = ThreadPriority.Highest;
                 thrd.Start();
-                threads.Add(thrd);
+                if (!Config.MultiThread) thrd.Join();
+                else threads.Add(thrd);
 
             }
 
@@ -71,6 +76,28 @@ namespace McDecryptor
 
             threads.Clear();
         }
+
+        static void DecryptPack(string filePath)
+        {
+            string levelDatFile = Path.Combine(filePath, "level.dat");
+            string skinsJsonFile = Path.Combine(filePath, "skins.json");
+            string oldSchoolZipe = Path.Combine(filePath, "content.zipe");
+
+            Marketplace.DecryptContents(filePath);
+
+            if (Config.CrackPacks)
+            {
+                if (File.Exists(oldSchoolZipe))
+                    Marketplace.CrackZipe(oldSchoolZipe);
+
+                if (File.Exists(levelDatFile))
+                    Marketplace.CrackLevelDat(levelDatFile);
+
+                if (File.Exists(skinsJsonFile))
+                    Marketplace.CrackSkinsJson(skinsJsonFile);
+            }
+        }
+
 
         static void Main(string[] args)
         {
@@ -118,39 +145,21 @@ namespace McDecryptor
             }
 
             
-            List<ContentListing> premiumContents = new List<ContentListing>();
             Console.WriteLine("\n\n");
             Console.WriteLine("Select what to decrypt: ");
             int total = 1;
 
+            PReader pReader = new PReader();
+            PEntry[] entries = pReader.PEntryList;
 
-            foreach (string searchFolder in Config.SearchFolders)
+            foreach (PEntry entry in entries)
             {
-                foreach(string searchModule in Config.SearchModules)
-                {
-                    string moduleFolder = Path.Combine(searchFolder, searchModule);
+                Console.WriteLine(total.ToString() + ") (" + entry.ProductType + ") " + entry.Name);
 
-                    if (Directory.Exists(moduleFolder))
-                    {
-                        foreach (string moduleItem in Directory.GetDirectories(moduleFolder, "*", SearchOption.TopDirectoryOnly))
-                        {
-                            ContentListing cList = new ContentListing();
-                            cList.Name = Manifest.ReadName(Path.Combine(moduleItem, "manifest.json"));
-                            cList.Type = searchModule;
-                            cList.Id = total;
-                            cList.Path = moduleItem;
-
-                            premiumContents.Add(cList);
-
-                            Console.WriteLine(cList.Id.ToString() + ") (" + cList.Type + ") " + cList.Name);
-
-                            total++;
-                        }
-                    }
-                }
+                total++;
             }
 
-            Console.WriteLine("Select multiple (seperated by ',') or write \"ALL\"");
+            Console.WriteLine("Select one or multiple (seperated by ',') or write \"ALL\", numerical values");
 
             List<int> toDecrypt = new List<int>();
             while (true)
@@ -165,9 +174,9 @@ namespace McDecryptor
                             toDecrypt.Add(i);
                         break;
                     }
-                    string[] entries = readText.Split(',');
+                    string[] txtentries = readText.Split(',');
 
-                    foreach(string entry in entries) {
+                    foreach(string entry in txtentries) {
                         int tdc = Convert.ToInt32(entry.Trim())-1;
                         if (tdc < 0 || tdc >= total)
                             continue;
@@ -183,8 +192,8 @@ namespace McDecryptor
 
             foreach (int decryptMe in toDecrypt.ToArray())
             {
-                ContentListing cListing = premiumContents.ToArray()[decryptMe];
-                string outFolder = Path.Combine(Config.OutFolder, cListing.Type, EscapeFilename(cListing.Name));
+                PEntry cEntry = entries[decryptMe];
+                string outFolder = Path.Combine(Config.OutFolder, cEntry.ProductType, EscapeFilename(cEntry.Name));
 
                 int counter = 1;
                 string ogOutFolder = outFolder;
@@ -194,38 +203,62 @@ namespace McDecryptor
                     counter++;
                 }
 
-
-                Console.WriteLine("Decrypting: " + cListing.Name);
+                Console.WriteLine("Decrypting: " + cEntry.Name);
                 Directory.CreateDirectory(outFolder);
-                CopyDirectory(cListing.Path, outFolder);
-                try 
+                try
                 {
-                    string levelDatFile = Path.Combine(outFolder, "level.dat");
-                    string skinsJsonFile = Path.Combine(outFolder, "skins.json");
-                    string oldSchoolZipe = Path.Combine(outFolder, "content.zipe");
-
-                    Marketplace.DecryptContents(outFolder);
-
-                    if (Config.CrackPacks)
+                    if (cEntry.ProductType == "addon")
                     {
-                        if (File.Exists(oldSchoolZipe))
-                            Marketplace.CrackZipe(oldSchoolZipe);
+                        // copy & decrypt main file
+                        string subDir = Path.Combine(outFolder, cEntry.Type);
+                        Directory.CreateDirectory(subDir);
+                        CopyDirectory(cEntry.FilePath, subDir);
+                        DecryptPack(subDir);
 
-                        if (File.Exists(levelDatFile))
-                            Marketplace.CrackLevelDat(levelDatFile);
+                        // copy & decrypt file dependancies
+                        PEntry[] deps = pReader.GetDependancies(cEntry);
+                        foreach (PEntry dependancy in deps)
+                        {
+                            string newDir = Path.Combine(outFolder, dependancy.Type);
+                            Console.WriteLine("Decrypting dependancy: " + dependancy.Type + "/" + dependancy.Name);
+                            Directory.CreateDirectory(newDir);
 
-                        if (File.Exists(skinsJsonFile))
-                            Marketplace.CrackSkinsJson(skinsJsonFile);
+                            CopyDirectory(dependancy.FilePath, newDir);
+                            DecryptPack(newDir);
+                        }
+
+                    }
+                    else if(cEntry.ProductType == "minecraftWorlds")
+                    {
+                        CopyDirectory(cEntry.FilePath, outFolder);
+                        DecryptPack(outFolder);
+
+                        PEntry[] deps = pReader.GetDependancies(cEntry);
+                        foreach (PEntry dependancy in deps)
+                        {
+                            Console.WriteLine("Decrypting dependancy: " + dependancy.ProductType+"/"+dependancy.Name);
+                            string newDir = Path.Combine(outFolder, dependancy.ProductType, Path.GetFileName(dependancy.FilePath));
+
+                            CopyDirectory(dependancy.FilePath, newDir);
+                            DecryptPack(newDir);
+                        }
+                    }
+                    else
+                    {
+                        CopyDirectory(cEntry.FilePath, outFolder);
+                        DecryptPack(outFolder);
                     }
 
                     if (Config.ZipPacks)
                     {
-                        Console.WriteLine("Zipping: " + cListing.Name);
+                        Console.WriteLine("Zipping: " + cEntry.Name);
 
                         string ext = "";
-                        if (File.Exists(levelDatFile))
+                        if (cEntry.ProductType == "world_templates")
                             ext += ".mctemplate";
-                        else if (false)
+                        else if (cEntry.ProductType == "minecraftWorlds")
+                            ext += ".mcworld";
+                        else if (cEntry.ProductType == "addon")
                             ext += ".mcaddon";
                         else
                             ext += ".mcpack";
@@ -241,9 +274,10 @@ namespace McDecryptor
                 }
                 catch (Exception e)
                 {
-                    Console.Error.WriteLine("Failed to decrypt: " + cListing.Name+ " "+e.Message);
+                    Console.Error.WriteLine("Failed to decrypt: " + cEntry.Name + " " + e.Message);
                     Directory.Delete(outFolder, true);
                 }
+                
 
 
             }

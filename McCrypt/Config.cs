@@ -1,4 +1,4 @@
-﻿using McDecryptor.Properties;
+﻿using McCrypt.Properties;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -7,9 +7,9 @@ using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace McDecryptor
+namespace McCrypt
 {
-    internal class Config
+    public class Config
     {
         public static string LocalAppdata = Environment.GetEnvironmentVariable("LOCALAPPDATA");
         public static string RoamingAppdata = Environment.GetEnvironmentVariable("APPDATA");
@@ -23,18 +23,21 @@ namespace McDecryptor
 
         public static string LocalState;
         public static string LocalCache;
+        public static string ComMojang;
 
         public static string KeysDbPath;
         public static string PremiumCache;
         public static string ServerPackCache;
         public static string RealmsPremiumCache;
-
+        public static string WorldsFolder;
 
         public static string OptionsTxt;
         public static string OutFolder;
 
         public static bool CrackPacks;
         public static bool ZipPacks;
+        public static bool MultiThread;
+        public static bool DecryptExistingWorlds;
         public static string[] SearchFolders
         {
             get
@@ -66,13 +69,17 @@ namespace McDecryptor
             searchModules.Add("persona");
             searchModules.Add("behavior_packs");
             searchModules.Add("resource");
+            searchModules.Add("minecraftWorlds");
         }
         private static void rebaseLocalData()
         {
-            OutFolder = Path.Combine(LocalState, "games", "com.mojang");
             PremiumCache = Path.Combine(LocalState, "premium_cache");
             ServerPackCache = Path.Combine(LocalCache, "packcache");
             RealmsPremiumCache = Path.Combine(LocalCache, "premiumcache");
+            ComMojang = Path.Combine(LocalState, "games", "com.mojang");
+            OptionsTxt = Path.Combine(ComMojang, "minecraftpe", "options.txt");
+            WorldsFolder = Path.Combine(ComMojang, "minecraftWorlds");
+
             rebaseSearchFolders();
         }
         private static void rebaseAll()
@@ -92,6 +99,7 @@ namespace McDecryptor
 
             str = str.Replace("$LOCALSTATE", LocalState);
             str = str.Replace("$LOCALCACHE", LocalCache);
+            str = str.Replace("$COMMOJANG", ComMojang);
 
             str = str.Replace("$PREMIUMCACHE", PremiumCache);
             str = str.Replace("$SERVERPACKCACHE", ServerPackCache);
@@ -109,6 +117,7 @@ namespace McDecryptor
             ApplicationDirectory = Path.GetDirectoryName(Assembly.GetEntryAssembly().Location);
             KeysDbPath = Path.Combine(ApplicationDirectory, "keys.db");
             MinecraftFolder = Path.Combine(LocalAppdata, "Packages", "Microsoft.MinecraftUWP_8wekyb3d8bbwe");
+            
             rebaseAll();
         }
 
@@ -159,6 +168,14 @@ namespace McDecryptor
                             rebaseSearchFolders();
                             break;
 
+                        case "ComMojang":
+                            ComMojang = resolve(keyvalpair[1]);
+                            break;
+
+                        case "WorldsFolder":
+                            WorldsFolder = resolve(keyvalpair[1]);
+                            break;
+
                         case "OutputFolder":
                             OutFolder = resolve(keyvalpair[1]);
                             break;
@@ -184,7 +201,12 @@ namespace McDecryptor
                         case "ZipThePacks":
                             ZipPacks = (resolve(keyvalpair[1]).ToLower() == "yes");
                             break;
-
+                        case "MultiThread":
+                            MultiThread = (resolve(keyvalpair[1]).ToLower() == "yes");
+                            break;
+                        case "DecryptExistingWorlds":
+                            DecryptExistingWorlds = (resolve(keyvalpair[1]).ToLower() == "yes");
+                            break;
                     }
                 }
             }
