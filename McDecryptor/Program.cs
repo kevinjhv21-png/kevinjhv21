@@ -260,6 +260,8 @@ namespace McDecryptor
                             ext += ".mcworld";
                         else if (cEntry.ProductType == "addon")
                             ext += ".mcaddon";
+                        else if (cEntry.ProductType == "persona")
+                            ext += ".mcpersona";
                         else
                             ext += ".mcpack";
 
