@@ -83,7 +83,7 @@ namespace McCrypt.PackData
                 {
                     return Manifest.ReadDependancyUuids(this.ManifestPath);
                 }
-                else if(Path.GetFileName(Path.GetDirectoryName(this.FilePath)) == "minecraftWorlds")
+                else if(this.Type == "minecraftWorlds")
                 {
                     List<String> uuids = new List<String>();
                     if(File.Exists(WorldResourcePacksPath)) uuids.AddRange(Manifest.ReadWorldPackList(WorldResourcePacksPath));
